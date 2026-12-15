@@ -1,50 +1,54 @@
 #!/usr/bin/env bash
 # Send the installer and single-use credential over the authenticated SSH stream.
 set -euo pipefail
-[[ $TOKEN =~ ^odenr_[0-9a-f]+$ && $DIGEST =~ ^[0-9a-f]{64}$ ]]
+IFS= read -r TOKEN
+[[ $ACTION != install || -n $EXPECTED || $TOKEN =~ ^odenr_[0-9a-f]+$ ]] || exit 1
 export -n TOKEN
 remote=(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -- "$HOST")
+manage() {
+  {
+    printf "set -euo pipefail\n"
+    printf "action=%q\nowner=%q\nexpected=%q\nadopt=%q\nunit_hash=%q\n" "$ACTION" "$OWNER" "$EXPECTED" "$ADOPT" "$UNIT_HASH"
+    printf "work=%q\nserver=%q\nlabels=%q\ndigest=%q\ntoken=%q\n" "$work" "$SERVER" "$LABELS_HASH" "$DIGEST" "$TOKEN"
+    cat manage.sh
+  } | "${remote[@]}" "sudo -n bash -s"
+}
+work=
+if [[ $ACTION != install ]]; then manage; exit 0; fi
+download=
+cleanup() {
+  if [[ -n $download ]]; then rm -rf -- "$download"; fi
+  if [[ $work =~ ^/tmp/openduty\.[a-zA-Z0-9]+$ ]]; then "${remote[@]}" "rm -rf -- $work"; fi
+}
+trap cleanup EXIT
+
+if [[ -n ${AGENT_VERSION:-} ]]; then
+  [[ $AGENT_VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || exit 1
+  target=$("${remote[@]}" 'uname -s -m')
+  case "$target" in
+    'Linux x86_64'|'Linux amd64') arch=amd64 ;;
+    'Linux aarch64'|'Linux arm64') arch=arm64 ;;
+    *) echo "Unsupported agent target: $target" >&2; exit 1 ;;
+  esac
+
+  download=$(mktemp -d)
+  repo=https://github.com/openduty/openduty
+  asset=openduty-agent_${AGENT_VERSION}_linux_${arch}
+  BINARY=$download/$asset
+  for suffix in '' .sigstore.json; do
+    curl -q -fsSL --proto '=https' -o "$BINARY$suffix" "$repo/releases/download/$AGENT_VERSION/$asset$suffix"
+    [[ -s $BINARY$suffix ]] || exit 1
+  done
+  cosign verify-blob --bundle "$BINARY.sigstore.json" \
+    --certificate-identity "$repo/.github/workflows/release.yml@refs/tags/$AGENT_VERSION" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com "$BINARY" >&2
+  # Carry the verified digest across SSH for the existing remote check.
+  DIGEST=$(shasum -a 256 < "$BINARY")
+  DIGEST=${DIGEST%% *}
+fi
+[[ $DIGEST =~ ^[0-9a-f]{64}$ ]] || exit 1
 work=$("${remote[@]}" 'umask 077; mktemp -d /tmp/openduty.XXXXXXXXXX')
-[[ $work =~ ^/tmp/openduty\.[a-zA-Z0-9]+$ ]]
-trap '"${remote[@]}" "rm -rf -- $work"' EXIT
+[[ $work =~ ^/tmp/openduty\.[a-zA-Z0-9]+$ ]] || exit 1
 "${remote[@]}" "cat > $work/agent" < "$BINARY"
 "${remote[@]}" "cat > $work/unit" < openduty-agent.service
-{
-  printf 'set -euo pipefail\nwork=%q\nserver=%q\nlabels=%q\ndigest=%q\ntoken=%q\n' "$work" "$SERVER" "$LABELS_HASH" "$DIGEST" "$TOKEN"
-  cat <<'INSTALL'
-umask 077
-state=/var/lib/openduty-agent/agent.json
-marker=/etc/openduty/terraform-agent
-unit=/etc/systemd/system/openduty-agent.service
-if [[ -f $marker ]]; then
-  [[ $(cat "$marker") == "$server $labels" ]] || {
-    echo 'Server or labels changed. Revoke and retire the existing identity before re-enrolment.' >&2
-    exit 1
-  }
-elif [[ -e $state || -e /etc/openduty/agent.env || -e /usr/local/bin/openduty-agent ]] || systemctl cat openduty-agent.service >/dev/null 2>&1; then
-  echo 'Refusing to overwrite an unmanaged agent.' >&2
-  exit 1
-fi
-printf '%s  %s\n' "$digest" "$work/agent" | sha256sum -c -
-getent passwd openduty-agent >/dev/null || useradd --system --user-group --home-dir /var/lib/openduty-agent --shell /usr/sbin/nologin openduty-agent
-mkdir -p /etc/openduty
-printf '%s %s\n' "$server" "$labels" > "$marker"
-install -m 0755 "$work/agent" /usr/local/bin/openduty-agent.new
-mv -f /usr/local/bin/openduty-agent.new /usr/local/bin/openduty-agent
-install -m 0644 "$work/unit" "$unit"
-printf 'OPENDUTY_SERVER=%s\n' "$server" > /etc/openduty/agent.env
-trap 'rm -f /run/openduty-agent-enrol.env' EXIT
-if [[ ! -s $state ]]; then
-  printf 'OPENDUTY_ENROL_TOKEN=%s\n' "$token" > /run/openduty-agent-enrol.env
-fi
-systemctl daemon-reload
-systemctl enable openduty-agent
-systemctl restart openduty-agent
-for ((i=0;i<60;i++)); do
-  if [[ -s $state ]] && systemctl is-active --quiet openduty-agent; then exit 0; fi
-  sleep 1
-done
-echo 'Agent failed to enrol. Check the TLS endpoint and service journal.' >&2
-exit 1
-INSTALL
-} | "${remote[@]}" 'sudo -n bash -s'
+manage

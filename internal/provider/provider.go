@@ -89,7 +89,7 @@ func (p *openduty) Configure(ctx context.Context, req provider.ConfigureRequest,
 }
 
 func (p *openduty) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{newPolicy, newService, newHTTPCheck}
+	return []func() resource.Resource{newPolicy, newService, newHTTPCheck, newAgent}
 }
 
 func (p *openduty) DataSources(context.Context) []func() datasource.DataSource { return nil }

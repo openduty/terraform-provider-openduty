@@ -1,5 +1,8 @@
 version: 2
 project_name: terraform-provider-openduty
+# Local mirror rehearsals use an exact numeric version and never publish.
+snapshot:
+  version_template: '0.0.1'
 builds:
   - env: [CGO_ENABLED=0]
     goos: [linux, darwin, windows]
@@ -16,10 +19,6 @@ checksum:
   extra_files:
     - glob: terraform-registry-manifest.json
       name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
-signs:
-  - artifacts: checksum
-    args: ["--batch", "--local-user", "{{ .Env.GPG_FINGERPRINT }}", "--output", "${signature}", "--detach-sign", "${artifact}"]
+# The workflow publishes only after independent verification and a clean install.
 release:
-  extra_files:
-    - glob: terraform-registry-manifest.json
-      name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+  disable: true
