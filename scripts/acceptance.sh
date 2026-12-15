@@ -39,5 +39,6 @@ for _ in $(seq 1 60); do curl -fs "http://127.0.0.1:$port/api/v1/auth/config" >/
 curl -fs "http://127.0.0.1:$port/api/v1/auth/config" >/dev/null || { echo "the server did not start:"; tail -20 "$work/server.log"; exit 1; }
 
 cd "$here"
-TF_ACC=1 OPENDUTY_URL="http://127.0.0.1:$port" OPENDUTY_EMAIL=admin@acceptance.test OPENDUTY_PASSWORD="$admin_pw" \
-  go test -count=1 -timeout 15m -v ./internal/provider -run 'TestAcc' "$@"
+export OPENDUTY_URL="http://127.0.0.1:$port" OPENDUTY_EMAIL=admin@acceptance.test OPENDUTY_PASSWORD="$admin_pw"
+TF_ACC=1 go test -count=1 -timeout 15m -v ./internal/provider -run 'TestAcc' "$@"
+bash scripts/test-agent-module.sh

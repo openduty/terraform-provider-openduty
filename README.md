@@ -4,6 +4,9 @@ Manage [OpenDuty](https://github.com/openduty/openduty) over its REST API.
 Use server commit [6e18ea6](https://github.com/openduty/openduty/commit/6e18ea6257998ca444e69bbe6de97495315ff6f8)
 or later. Server v0.0.1 lacks the API support needed for the full resource lifecycle.
 
+Use the [agent module](modules/agent/) to install and enrol the Linux systemd agent on an existing host.
+The [ephemeral enrolment resource](docs/ephemeral-resources/agent_enrolment.md) also works with other deployment tools that accept ephemeral inputs.
+
 ## Local installation
 
 Until the first registry release, build the binary from the root of this repository.

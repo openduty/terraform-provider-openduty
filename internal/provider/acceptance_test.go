@@ -294,3 +294,23 @@ func TestAccAWrongPasswordIsRefusedInPlainWords(t *testing.T) {
 		}},
 	})
 }
+
+func TestAccAgentEnrolment(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("requires disposable server")
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{{Config: `
+ephemeral "openduty_agent_enrolment" "site" {
+  labels = { region = "eu" }
+}
+resource "terraform_data" "install" {
+  provisioner "local-exec" {
+    command = "case $TOKEN in odenr_?*) exit 0;; *) exit 1;; esac"
+    environment = { TOKEN = ephemeral.openduty_agent_enrolment.site.token }
+  }
+}
+`}},
+	})
+}
