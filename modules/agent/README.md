@@ -14,8 +14,8 @@ With this repository checked out beside your Terraform project, choose one insta
 ## Download a pinned release
 
 Install curl, cosign and shasum on the runner. Set `agent_version` to an exact
-OpenDuty release tag compatible with your server. The example tag illustrates
-the format. The provider has its own version.
+OpenDuty release tag compatible with your server. The example targets the planned v0.1.0 release. Until the tag is available,
+use the local binary option below. The provider has its own version.
 
 ```hcl
 terraform {
@@ -31,7 +31,7 @@ module "agent" {
   host          = "deploy@probe.example.com"
   server        = "duty.example.com:9090"
   labels        = { region = "eu" }
-  agent_version = "v0.0.1"
+  agent_version = "v0.1.0"
 }
 ```
 

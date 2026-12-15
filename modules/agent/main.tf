@@ -29,7 +29,7 @@ variable "agent_version" {
   description = "Exact OpenDuty release tag to download and verify on the runner."
   validation {
     condition     = var.agent_version == null || can(regex("^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$", var.agent_version))
-    error_message = "Pin an OpenDuty release tag such as v0.0.1."
+    error_message = "Pin an OpenDuty release tag such as v0.1.0."
   }
 }
 

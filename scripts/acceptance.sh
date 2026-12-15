@@ -56,6 +56,8 @@ printf 'GRANT CONNECT ON DATABASE "%s" TO openduty_app, openduty_claim;\n\\c "%s
 
 (cd "$root" && go build -o "$work/openduty" ./cmd/openduty)
 url() { echo "postgres://openduty_$1:$2@$PG_HOST_PORT/$db"; }
+# Terraform repeatedly configures the same account while testing resource lifecycles.
+OPENDUTY_LOGIN_ACCOUNT_PER_MINUTE=120 \
 OPENDUTY_OWNER_DATABASE_URL=$(url owner "$OWNER_PW") OPENDUTY_DATABASE_URL=$(url app "$APP_PW") OPENDUTY_CLAIM_DATABASE_URL=$(url claim "$CLAIM_PW") \
 OPENDUTY_GRPC_LISTEN=127.0.0.1:$grpc OPENDUTY_LISTEN="127.0.0.1:$port" OPENDUTY_BASE_URL="http://127.0.0.1:$port" OPENDUTY_SIGNING_SECRET=acceptance-only-secret \
 OPENDUTY_ADMIN_EMAIL=admin@acceptance.test OPENDUTY_ADMIN_PASSWORD="$admin_pw" \
