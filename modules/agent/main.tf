@@ -23,12 +23,24 @@ variable "server" {
   }
 }
 
+variable "agent_version" {
+  type        = string
+  default     = null
+  description = "Exact OpenDuty release tag to download and verify on the runner."
+  validation {
+    condition     = var.agent_version == null || can(regex("^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$", var.agent_version))
+    error_message = "Pin an OpenDuty release tag such as v0.0.1."
+  }
+}
+
 variable "binary" {
+  default     = null
   type        = string
   description = "Path to a verified openduty-agent Linux binary on the Terraform runner."
 }
 
 variable "sha256" {
+  default     = null
   type        = string
   description = "Expected SHA-256 digest of the binary."
 }
@@ -38,37 +50,35 @@ variable "labels" {
   default = {}
 }
 
-ephemeral "openduty_agent_enrolment" "site" {
-  labels = var.labels
+variable "adopt_legacy" {
+  type        = bool
+  default     = false
+  description = "Take ownership of an existing installation from the bootstrap module."
 }
 
-resource "terraform_data" "agent" {
-  triggers_replace = {
-    host   = var.host
-    server = var.server
-    labels = var.labels
-    sha256 = var.sha256
-    unit   = filesha256("${path.module}/openduty-agent.service")
-    script = filesha256("${path.module}/install.sh")
-  }
+# Keep ownership stable across repairs and retries, even if enrolment fails.
+resource "terraform_data" "deployment" {}
+
+resource "openduty_agent" "site" {
+  deployment_id = terraform_data.deployment.id
+  host          = var.host
+  server        = var.server
+  labels        = var.labels
+  binary        = var.binary == null ? null : abspath(var.binary)
+  sha256        = var.sha256
+  agent_version = var.agent_version
+  adopt_legacy  = var.adopt_legacy
 
   lifecycle {
     precondition {
-      condition     = filesha256(var.binary) == var.sha256
-      error_message = "Agent binary checksum mismatch."
+      condition = var.agent_version == null ? (
+        var.sha256 != null && try(filesha256(var.binary), null) == var.sha256
+      ) : (var.binary == null && var.sha256 == null)
+      error_message = "Provide either agent_version alone or a readable binary with its matching SHA-256 digest."
     }
   }
+}
 
-  provisioner "local-exec" {
-    command     = "bash install.sh"
-    working_dir = path.module
-    environment = {
-      HOST        = var.host
-      SERVER      = var.server
-      LABELS_HASH = sha256(jsonencode(var.labels))
-      BINARY      = abspath(var.binary)
-      DIGEST      = var.sha256
-      TOKEN       = ephemeral.openduty_agent_enrolment.site.token
-    }
-  }
+output "agent_id" {
+  value = openduty_agent.site.id
 }
