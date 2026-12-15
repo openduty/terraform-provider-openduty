@@ -8,7 +8,7 @@ import (
 	"log"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/openduty/openduty/terraform-provider-openduty/internal/provider"
+	"github.com/openduty/terraform-provider-openduty/internal/provider"
 )
 
 // version is set at build time.

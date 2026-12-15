@@ -1,0 +1,65 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: go vet ./... && go test ./...
+      - run: |
+          go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0 generate
+          test -z "$(git status --porcelain docs)"
+  acceptance:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Replace the first compatible commit with the first compatible release tag.
+        server: [main, 6e18ea6257998ca444e69bbe6de97495315ff6f8]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: openduty
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: openduty/openduty
+          ref: ${{ matrix.server }}
+          path: server
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Create the database roles
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d openduty -v ON_ERROR_STOP=1 \
+            -v owner_pw=ownerpw -v app_pw=apppw -v claim_pw=claimpw -f server/deploy/bootstrap.sql
+      - name: Acceptance tests
+        env:
+          PG_ADMIN_CMD: env PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1
+          PG_HOST_PORT: 127.0.0.1:5432
+          OWNER_PW: ownerpw
+          APP_PW: apppw
+          CLAIM_PW: claimpw
+          OPENDUTY_SOURCE: ${{ github.workspace }}/server
+        run: scripts/acceptance.sh

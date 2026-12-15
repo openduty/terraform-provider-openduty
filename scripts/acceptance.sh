@@ -11,7 +11,8 @@
 set -euo pipefail
 : "${PG_ADMIN_CMD:?}" "${PG_HOST_PORT:?}" "${OWNER_PW:?}" "${APP_PW:?}" "${CLAIM_PW:?}"
 here=$(cd "$(dirname "$0")/.." && pwd)
-root=$(cd "$here/.." && pwd)
+root=${OPENDUTY_SOURCE:-"$here/../openduty"}
+[[ -f "$root/cmd/openduty/main.go" ]] || { echo "Set OPENDUTY_SOURCE to an OpenDuty checkout" >&2; exit 1; }
 work=$(mktemp -d)
 db="tfacc_$(date +%s)_$$"
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
@@ -30,7 +31,7 @@ printf 'GRANT CONNECT ON DATABASE "%s" TO openduty_app, openduty_claim;\n\\c "%s
 (cd "$root" && go build -o "$work/openduty" ./cmd/openduty)
 url() { echo "postgres://openduty_$1:$2@$PG_HOST_PORT/$db"; }
 OPENDUTY_OWNER_DATABASE_URL=$(url owner "$OWNER_PW") OPENDUTY_DATABASE_URL=$(url app "$APP_PW") OPENDUTY_CLAIM_DATABASE_URL=$(url claim "$CLAIM_PW") \
-OPENDUTY_LISTEN="127.0.0.1:$port" OPENDUTY_BASE_URL="http://127.0.0.1:$port" OPENDUTY_SIGNING_SECRET=acceptance-only-secret \
+OPENDUTY_GRPC_LISTEN=127.0.0.1:0 OPENDUTY_LISTEN="127.0.0.1:$port" OPENDUTY_BASE_URL="http://127.0.0.1:$port" OPENDUTY_SIGNING_SECRET=acceptance-only-secret \
 OPENDUTY_ADMIN_EMAIL=admin@acceptance.test OPENDUTY_ADMIN_PASSWORD="$admin_pw" \
   "$work/openduty" >"$work/server.log" 2>&1 &
 pid=$!

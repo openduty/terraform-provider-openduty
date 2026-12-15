@@ -1,4 +1,4 @@
-module github.com/openduty/openduty/terraform-provider-openduty
+module github.com/openduty/terraform-provider-openduty
 
 go 1.27
 
