@@ -75,7 +75,7 @@ module "probe" {
   host          = "lima-probe"
   labels        = { site = "vm-test" }
   server        = var.endpoint
-  agent_version = var.upgrade ? null : "v0.0.1"
+  agent_version = var.upgrade ? null : "v0.1.0"
   binary        = var.upgrade ? "./upgrade" : null
   sha256        = var.upgrade ? filesha256("./upgrade") : null
 }

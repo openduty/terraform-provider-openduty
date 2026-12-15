@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         # Replace the first compatible commit with the first compatible release tag.
-        server: [main, 6e18ea6257998ca444e69bbe6de97495315ff6f8]
+        server: [main, v0.1.0]
     runs-on: ubuntu-latest
     services:
       postgres:

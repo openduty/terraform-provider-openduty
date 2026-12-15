@@ -37,7 +37,7 @@ module "probe" {
   source        = "./agent"
   host          = "deploy@probe.example.com"
   server        = "duty.example.com:9090"
-  agent_version = "v0.0.1"
+  agent_version = "v0.1.0"
 }
 TF
 "$cli" init -input=false -no-color

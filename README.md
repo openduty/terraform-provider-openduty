@@ -1,9 +1,8 @@
 # Terraform provider for OpenDuty
 
 Manage [OpenDuty](https://github.com/openduty/openduty) over its REST API.
-The coordinated release target is OpenDuty server and agent `v0.1.0`. Until it is published,
-use server commit [6e18ea6](https://github.com/openduty/openduty/commit/6e18ea6257998ca444e69bbe6de97495315ff6f8)
-or later. Server v0.0.1 lacks the API support needed for the full resource lifecycle.
+The minimum compatible OpenDuty server release is [v0.1.0](https://github.com/openduty/openduty/releases/tag/v0.1.0).
+Use the matching `v0.1.0` agent for this release.
 
 Use the [agent module](modules/agent/) to install and enrol the Linux systemd agent on an existing host.
 It repairs drift on apply and revokes the agent on destroy. Existing users should follow the [migration instructions](modules/agent/#migrate-from-the-bootstrap-module).
@@ -153,7 +152,7 @@ Set `OPENDUTY_SOURCE` if the server checkout is elsewhere.
 Use a virtualization-capable host with Lima 2.3+, Docker, Go, Terraform 1.10+,
 OpenSSH, OpenSSL, Python 3.9+, curl, cosign and shasum on PATH. The first run
 downloads a cloud image. Each run downloads and verifies the signed
-`v0.0.1` agent, then upgrades it to a Linux build from the server checkout.
+`v0.1.0` agent, then upgrades it to a Linux build from the server checkout.
 Tested on Apple Silicon with Lima's VZ driver.
 
 The test uses Lima's isolated SSH configuration and a temporary certificate
