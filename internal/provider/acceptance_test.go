@@ -314,3 +314,30 @@ resource "terraform_data" "install" {
 `}},
 	})
 }
+
+func TestAccCelestia(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" || os.Getenv("OPENDUTY_TEST_CELESTIA") != "1" {
+		t.Skip("requires a server with Celestia checks")
+	}
+	_, user := admin(t)
+	n := accName(t)
+	cfg := policyHCL(n+"-policy", "", user) + fmt.Sprintf(`
+resource "openduty_service" "s" {
+ name = %q
+ slug = %q
+ escalation_policy_id = openduty_escalation_policy.p.id
+}
+resource "openduty_celestia_check" "c" {
+ service_id = openduty_service.s.id
+ name = "Validator"
+ kind = "celestia_validator"
+ target = "A6AE5A4868BE44FF6BBA721467406E75F641C698"
+ agent_selector = { zone = "fixture" }
+ config = { missed_blocks = 5 }
+}`, n, n)
+	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: factories, Steps: []resource.TestStep{
+		{Config: cfg},
+		{ResourceName: "openduty_celestia_check.c", ImportState: true, ImportStateVerify: true, Config: cfg},
+		{Config: strings.Replace(cfg, "missed_blocks = 5", "missed_blocks = 3", 1), Check: resource.TestCheckResourceAttr("openduty_celestia_check.c", "config.missed_blocks", "3")},
+	}})
+}

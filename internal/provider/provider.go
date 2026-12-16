@@ -34,7 +34,7 @@ func (p *openduty) Metadata(_ context.Context, _ provider.MetadataRequest, resp 
 
 func (p *openduty) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Enrols agents and manages services, escalation policies and HTTP checks in an OpenDuty installation. Every setting can come from an environment variable, so no credential has to appear in a configuration file.",
+		Description: "Enrols agents and manages services, escalation policies and HTTP and Celestia checks in an OpenDuty installation. Every setting can come from an environment variable, so no credential has to appear in a configuration file.",
 		Attributes: map[string]schema.Attribute{
 			"endpoint":        schema.StringAttribute{Optional: true, Description: "Base URL of the server, such as https://duty.example.com. Environment: OPENDUTY_URL. Plain http is accepted only for localhost."},
 			"token":           schema.StringAttribute{Optional: true, Sensitive: true, Description: "A session token of a user with the administrator role. Environment: OPENDUTY_TOKEN."},
@@ -89,7 +89,7 @@ func (p *openduty) Configure(ctx context.Context, req provider.ConfigureRequest,
 }
 
 func (p *openduty) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{newPolicy, newService, newHTTPCheck, newAgent}
+	return []func() resource.Resource{newPolicy, newService, newHTTPCheck, newCelestiaCheck, newAgent}
 }
 
 func (p *openduty) DataSources(context.Context) []func() datasource.DataSource { return nil }
